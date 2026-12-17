@@ -1,0 +1,11 @@
+{
+  "needs": { "energy": 70, "food": 70, "joy": 60, "boredom": 20, "heat": 40 },
+  "location": "holt",
+  "last_action": null,
+  "last_action_counts": {},
+  "speech": null,
+  "speech_until": null,
+  "pebbles": 0,
+  "art": [],
+  "updated_at": null
+}

@@ -1,0 +1,45 @@
+{
+  "places": {
+    "holt": {
+      "name": "the holt",
+      "description": "A cosy underground den lined with dry grass.",
+      "actions": ["sleep"]
+    },
+    "pool": {
+      "name": "the pool",
+      "description": "A clear pool with a mossy slide down into it.",
+      "actions": ["swim", "float", "slide"]
+    },
+    "sun_rock": {
+      "name": "the sun rock",
+      "description": "A flat warm rock that catches the afternoon light.",
+      "actions": ["sunbathe"]
+    },
+    "river": {
+      "name": "the river",
+      "description": "The river, cold and quick, full of fish.",
+      "actions": ["swim", "fish", "eat"]
+    },
+    "pebble_beach": {
+      "name": "the pebble beach",
+      "description": "A little beach covered in smooth round pebbles.",
+      "actions": ["stack_pebbles"]
+    },
+    "art_corner": {
+      "name": "the art corner",
+      "description": "A flat dry stone and a stick for scratching pictures.",
+      "actions": ["draw"]
+    }
+  },
+  "effects": {
+    "sleep": { "energy": 35, "boredom": -5, "duration_min": 20 },
+    "swim": { "food": -5, "energy": -10, "joy": 10, "heat": -15, "duration_min": 10 },
+    "float": { "energy": -3, "joy": 12, "heat": -5, "duration_min": 10 },
+    "slide": { "energy": -5, "joy": 18, "heat": -8, "duration_min": 5 },
+    "sunbathe": { "joy": 8, "heat": 15, "energy": 5, "duration_min": 15 },
+    "fish": { "food": 25, "energy": -8, "duration_min": 10 },
+    "eat": { "food": 20, "duration_min": 5 },
+    "stack_pebbles": { "joy": 10, "boredom": -8, "duration_min": 10 },
+    "draw": { "joy": 14, "boredom": -12, "duration_min": 15 }
+  }
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ripple's Home</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a1020; font-family: system-ui, sans-serif; }
+  #app { position: fixed; inset: 0; }
+  #hud {
+    position: fixed; top: 12px; left: 12px; color: #fff; z-index: 10;
+    background: rgba(10, 16, 32, 0.55); backdrop-filter: blur(4px);
+    padding: 10px 14px; border-radius: 10px; font-size: 13px; max-width: 260px;
+  }
+  #hud h1 { font-size: 15px; margin: 0 0 6px; }
+  .bar-row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+  .bar-label { width: 58px; opacity: 0.85; }
+  .bar-track { flex: 1; height: 7px; background: rgba(255,255,255,0.18); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; transition: width 0.4s ease; }
+  #speech {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    background: #fff; color: #222; padding: 8px 14px; border-radius: 14px;
+    font-size: 14px; max-width: 70vw; text-align: center; display: none; z-index: 10;
+  }
+  #loading {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: #cde; font-size: 14px; z-index: 20;
+  }
+</style>
+</head>
+<body>
+<div id="loading">loading Ripple's home...</div>
+<div id="hud">
+  <h1>🦦 Ripple</h1>
+  <div id="place-line" style="opacity:0.8; margin-bottom:6px;">—</div>
+  <div class="bar-row"><span class="bar-label">energy</span><div class="bar-track"><div class="bar-fill" id="bar-energy" style="background:#ffd166"></div></div></div>
+  <div class="bar-row"><span class="bar-label">food</span><div class="bar-track"><div class="bar-fill" id="bar-food" style="background:#06d6a0"></div></div></div>
+  <div class="bar-row"><span class="bar-label">joy</span><div class="bar-track"><div class="bar-fill" id="bar-joy" style="background:#ef476f"></div></div></div>
+  <div class="bar-row"><span class="bar-label">boredom</span><div class="bar-track"><div class="bar-fill" id="bar-boredom" style="background:#118ab2"></div></div></div>
+  <div class="bar-row"><span class="bar-label">heat</span><div class="bar-track"><div class="bar-fill" id="bar-heat" style="background:#f78c6b"></div></div></div>
+</div>
+<div id="speech"></div>
+<div id="app"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="./scene.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "location": "holt",
+  "location_name": "the holt",
+  "activity": null,
+  "needs": { "energy": 70, "food": 70, "joy": 60, "boredom": 20, "heat": 40 },
+  "speech": null,
+  "pebbles": 0,
+  "art": [],
+  "updated_at": null
+}
