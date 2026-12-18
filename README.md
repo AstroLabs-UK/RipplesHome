@@ -9,11 +9,13 @@ around and picks something.
 
 ```
 server/     the world: needs simulation + the only 5 commands (plain Node, no deps)
-viewer/     your own 3D view of Ripple, localhost only
+viewer/     your own 3D view of Ripple, localhost only — full orbit camera,
+            see the whole land, not a tight follow-cam
 public/     the read-only page for GitHub Pages (no controls, just a view)
 agent/ripple/   the OpenClaw agent files: SOUL.md, HEARTBEAT.md, NIGHTLY.md,
                 the ripple-world skill, and his memory
-scripts/    publish-public.sh — pushes public/ to GitHub Pages
+scripts/    publish-public.sh — manual alternative to the GitHub Action below
+.github/workflows/deploy-public.yml — auto-copies public/ to gh-pages on push to main
 ```
 
 ## Run it
@@ -28,14 +30,29 @@ Ripple's home. It needs an internet connection to load Three.js from a CDN
 
 ## Wire it into OpenClaw
 
-1. Copy `agent/ripple/` into a new OpenClaw agent's workspace (or point
-   OpenClaw's `agents.list[].workspace` at this folder).
-2. Register `skills/ripple-world` as a skill for that agent.
-3. Set that agent's heartbeat (e.g. `openclaw config set
-   agents.list[].heartbeat.every 15m`). Make sure your main agent keeps its
-   own heartbeat setting — don't let this override it.
-4. Keep `node server/index.mjs` running wherever OpenClaw runs (same
-   machine, since the world only listens on localhost).
+1. Copy the whole `agent/ripple/` folder somewhere permanent, e.g.
+   `~/.openclaw/workspace-ripple`.
+2. Create the agent, pointing it at that workspace (this is a real,
+   confirmed OpenClaw command):
+   ```
+   openclaw agents add ripple --workspace ~/.openclaw/workspace-ripple --non-interactive
+   ```
+   Add `--model <id>` on the same command if you want him on a cheaper
+   model than your main agent.
+3. **Skills and heartbeat:** these are set in your `openclaw.json`, under
+   keys like `agents.entries.ripple.skills` and
+   `agents.defaults.heartbeat` / a per-agent heartbeat override — but I
+   couldn't pin down the exact current JSON shape from OpenClaw's docs
+   with confidence, and guessing wrong here is worse than not guessing.
+   Two reliable ways to get it right:
+   - run `openclaw config schema` and look up those two paths, or
+   - just ask your main OpenClaw agent: *"register the ripple-world skill
+     at agent/ripple/skills/ripple-world for the ripple agent, and set
+     ripple's heartbeat to every 15 minutes — don't touch any other
+     agent's heartbeat."* It has `config.schema.lookup` built in and can
+     check the schema and apply it correctly itself.
+4. Keep `node server/index.mjs` running on the same machine as OpenClaw
+   (the world only listens on localhost, so they have to be together).
 5. Set up a daily job (cron, or OpenClaw's own scheduler) that has Ripple
    read `NIGHTLY.md` once a day.
 
@@ -48,11 +65,58 @@ is wired up: no wallet, no payments, no email, no posting anywhere except
 
 ## Publishing the public page
 
-`scripts/publish-public.sh` pushes only the `public/` folder (his needs,
-location, speech, pebble count and art — never SOUL.md, memory or
-config) to a GitHub repo for GitHub Pages. See the comments at the top of
-that script for one-time setup (a repo-scoped token). Run it after a
-heartbeat whenever `public/public.json` has changed.
+Two ways to get `public/` onto GitHub Pages — pick one:
+
+**Automatic (recommended):** `.github/workflows/deploy-public.yml` runs on
+every push to `main` and copies only the `public/` folder into the
+`gh-pages` branch, using GitHub's own built-in token — no secret to set up.
+Point your repo's Settings → Pages at the `gh-pages` branch once, and after
+that it keeps itself in sync: push to `main` as normal (from whatever
+branch you work on), and the live page updates a minute or two later.
+`gh-pages` is managed entirely by this workflow — don't hand-edit it.
+
+**Manual / separate repo:** `scripts/publish-public.sh` pushes `public/`
+to a GitHub repo of your choice over a token you provide — useful if you'd
+rather keep the public site in a completely separate repo from your
+private agent files. See the comments at the top of that script for
+one-time setup.
+
+Either way, only the contents of `public/` (needs, location, speech,
+pebble count, art) ever becomes public — never `SOUL.md`, memory, or
+config.
+
+## Changes in this version (movement + model pass)
+
+- **He actually walks now.** Previously the model just slid in a straight
+  line toward wherever he was headed with no footwork and no turning. Now
+  movement is its own thing, separate from activities: whenever he isn't
+  where he's meant to be, he plays a real walk cycle (leg swing, a little
+  head sway, a slight bob) and turns to face the direction he's walking,
+  shortest-way-round. The moment he arrives he switches cleanly into
+  whatever he's actually doing there.
+- **Idle is calmer.** Before, "standing still" and "walking" were the same
+  animation running all the time. Now idle is just a slow breathing bob
+  and an occasional head glance — the leg-swing only plays while he's
+  actually covering ground.
+- **Model refinements:** added paws, whiskers, a flatter paddle-shaped
+  tail instead of a plain cone, a slightly more otter-shaped head and
+  snout, and a two-tone fur split (dark ears/paws, pale belly/snout).
+
+## Changes in the previous version
+
+- **Camera:** it used to snap back to a fixed offset every frame, which
+  fought your drags and could park you staring into a tree. Now the camera
+  position is entirely yours (drag to orbit, scroll to zoom); the code only
+  nudges *where it's looking*, very slowly, toward Ripple. Default view is
+  pulled back and angled down so you see the whole land at once, not a
+  close follow-cam.
+- **Ripple was invisible at the holt:** his standing spot was the exact
+  same point as the den mound's center, so he was literally inside its
+  geometry. Each place now has its own `stand` position just outside its
+  main shape.
+- **Trees:** moved off the places themselves and onto a loose ring further
+  out, so they frame the land and are visible around him without ever
+  sitting between the default camera and the action.
 
 ## A note on testing
 

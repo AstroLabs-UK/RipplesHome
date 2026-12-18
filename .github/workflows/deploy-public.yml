@@ -1,0 +1,29 @@
+name: Publish public/ to gh-pages
+
+# Runs whenever anything is pushed to main. Copies ONLY the public/ folder
+# (Ripple's read-only page: public.json, index.html, scene.js) into the
+# gh-pages branch. Nothing from agent/, server/ or scripts/ ever leaves
+# this job — the private workspace stays on main only.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+
+      - name: Deploy public/ to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./public
+          publish_branch: gh-pages
+          # keep_files: false means gh-pages always exactly mirrors public/,
+          # so a file removed from public/ also disappears from the live page.
+          keep_files: false
