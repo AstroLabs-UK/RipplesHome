@@ -7,14 +7,18 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const PUBLIC_JSON_URL = './public.json';
 const STATE_POLL_MS = 15000;
 
+// Where each place sits, and — separately — where Ripple actually stands
+// when he's there. The two used to be the same point, which meant he stood
+// dead center inside the holt's mound and was hidden behind its walls.
 const PLACES = {
-  holt:          { pos: new THREE.Vector3(-9, 0, -6) },
-  pool:          { pos: new THREE.Vector3(4, 0, -5) },
-  sun_rock:      { pos: new THREE.Vector3(9, 0, 1) },
-  river:         { pos: new THREE.Vector3(-1, 0, 9) },
-  pebble_beach:  { pos: new THREE.Vector3(-7, 0, 6) },
-  art_corner:    { pos: new THREE.Vector3(2, 0, 7) }
+  holt:          { pos: new THREE.Vector3(-10, 0, -7),  stand: new THREE.Vector3(-10, 0, -4.3) },
+  pool:          { pos: new THREE.Vector3(5, 0, -6),    stand: new THREE.Vector3(5, 0, -2.6) },
+  sun_rock:      { pos: new THREE.Vector3(10, 0, 1),    stand: new THREE.Vector3(10, 0.5, 1) },
+  river:         { pos: new THREE.Vector3(-1, 0, 10),   stand: new THREE.Vector3(-1, 0, 7.6) },
+  pebble_beach:  { pos: new THREE.Vector3(-8, 0, 6),    stand: new THREE.Vector3(-8, 0, 6) },
+  art_corner:    { pos: new THREE.Vector3(3, 0, 8),     stand: new THREE.Vector3(3, 0, 8.9) }
 };
+const SCENE_CENTER = new THREE.Vector3(0, 0, 1);
 
 // ---------- renderer / scene / camera ----------
 const app = document.getElementById('app');
@@ -25,15 +29,20 @@ renderer.shadowMap.enabled = true;
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 500);
-camera.position.set(-6, 6, 10);
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 500);
+// An elevated, angled overview — a third-angle-style view of the whole
+// land, not a tight over-the-shoulder follow cam. Start wide so everything
+// is visible, then the person can drag/zoom freely from here.
+camera.position.set(22, 20, 26);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
-controls.minDistance = 4;
-controls.maxDistance = 30;
+controls.minDistance = 6;
+controls.maxDistance = 55;
 controls.maxPolarAngle = Math.PI * 0.49;
+controls.target.copy(SCENE_CENTER);
+controls.update();
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -60,9 +69,8 @@ function dayFraction() {
 }
 
 function updateDayNight() {
-  const t = dayFraction(); // 0..1
-  // sun angle: rises ~0.25 (6am), sets ~0.83 (8pm)
-  const angle = (t - 0.25) / (0.83 - 0.25) * Math.PI; // 0 at sunrise, PI at sunset
+  const t = dayFraction();
+  const angle = (t - 0.25) / (0.83 - 0.25) * Math.PI;
   const sunHeight = Math.sin(Math.max(0, Math.min(Math.PI, angle)));
   const isDay = t > 0.23 && t < 0.85;
   sun.position.set(Math.cos(angle) * 20, Math.max(2, sunHeight * 22), 8);
@@ -70,12 +78,11 @@ function updateDayNight() {
   sun.intensity = isDay ? 0.5 + sunHeight * 1.0 : 0.05;
 
   const dayTop = new THREE.Color(0x8fc7ff);
-  const dayBottom = new THREE.Color(0xdff3ff);
   const nightTop = new THREE.Color(0x060a1a);
   const nightBottom = new THREE.Color(0x121a30);
   const mix = isDay ? Math.min(1, sunHeight + 0.3) : 0;
   const top = nightTop.clone().lerp(dayTop, mix);
-  const bottom = nightBottom.clone().lerp(dayBottom, mix);
+  const bottom = nightBottom.clone().lerp(new THREE.Color(0xdff3ff), mix);
   scene.background = top;
   hemi.intensity = isDay ? 0.5 + sunHeight * 0.4 : 0.15;
   hemi.color = top;
@@ -83,13 +90,13 @@ function updateDayNight() {
   if (ground) ground.material.emissive = bottom.clone().multiplyScalar(0.03);
 }
 
-const fog = new THREE.Fog(0x8fc7ff, 25, 90);
+const fog = new THREE.Fog(0x8fc7ff, 45, 140);
 scene.fog = fog;
 
 // ---------- ground ----------
 let ground;
 {
-  const geo = new THREE.PlaneGeometry(60, 60, 1, 1);
+  const geo = new THREE.PlaneGeometry(90, 90, 1, 1);
   const mat = new THREE.MeshStandardMaterial({ color: 0x6fae3e, flatShading: true });
   ground = new THREE.Mesh(geo, mat);
   ground.rotation.x = -Math.PI / 2;
@@ -101,16 +108,6 @@ function lowPolyMat(color, extra = {}) {
   return new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.9, ...extra });
 }
 
-function addMesh(geo, mat, pos, rot = [0, 0, 0], castShadow = true) {
-  const m = new THREE.Mesh(geo, mat);
-  m.position.copy(pos);
-  m.rotation.set(...rot);
-  m.castShadow = castShadow;
-  m.receiveShadow = true;
-  scene.add(m);
-  return m;
-}
-
 // ---------- places (built from simple shapes) ----------
 function buildHolt(center) {
   const g = new THREE.Group();
@@ -119,7 +116,7 @@ function buildHolt(center) {
   mound.castShadow = true; mound.receiveShadow = true;
   g.add(mound);
   const doorway = new THREE.Mesh(new THREE.CircleGeometry(0.6, 12), lowPolyMat(0x1c140d));
-  doorway.position.set(0, 0.7, 2.1);
+  doorway.position.set(0, 0.7, 2.15);
   g.add(doorway);
   g.position.copy(center);
   scene.add(g);
@@ -133,7 +130,6 @@ function buildPool(center) {
   const water = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 0.3, 16), lowPolyMat(0x2d9cdb, { transparent: true, opacity: 0.85 }));
   water.position.y = 0.3;
   g.add(water);
-  // slide: a tilted ramp
   const ramp = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.2, 4.5), lowPolyMat(0x6fae3e));
   ramp.position.set(-3, 1.6, -1.5);
   ramp.rotation.x = -0.5;
@@ -156,7 +152,7 @@ function buildSunRock(center) {
 
 function buildRiver() {
   const river = new THREE.Mesh(new THREE.BoxGeometry(10, 0.25, 4), lowPolyMat(0x2d7fdb, { transparent: true, opacity: 0.85 }));
-  river.position.set(-1, 0.12, 10.5);
+  river.position.set(-1, 0.12, 11.5);
   river.rotation.y = 0.15;
   scene.add(river);
 }
@@ -184,7 +180,7 @@ function buildArtCorner(center) {
   stone.position.y = 0.1;
   g.add(stone);
   const easel = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 0.08), lowPolyMat(0xe9dfc8));
-  easel.position.set(0, 1.1, -0.8);
+  easel.position.set(0, 1.1, -1.1);
   easel.rotation.x = -0.15;
   easel.castShadow = true;
   g.add(easel);
@@ -192,21 +188,39 @@ function buildArtCorner(center) {
   scene.add(g);
 }
 
+function buildTree(x, z, scale = 1) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2.2, 6), lowPolyMat(0x6b4a30));
+  trunk.position.y = 1.1;
+  trunk.castShadow = true;
+  g.add(trunk);
+  const leaves = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 0), lowPolyMat(0x4f8f3a));
+  leaves.position.y = 2.9;
+  leaves.castShadow = true;
+  g.add(leaves);
+  g.position.set(x, 0, z);
+  g.scale.setScalar(scale);
+  scene.add(g);
+}
+
 function buildTrees() {
-  const positions = [[-14, -2], [-13, 10], [13, -9], [14, 8], [0, -14], [-5, -12], [11, 11]];
-  for (const [x, z] of positions) {
-    const g = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2.2, 6), lowPolyMat(0x6b4a30));
-    trunk.position.y = 1.1;
-    trunk.castShadow = true;
-    g.add(trunk);
-    const leaves = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 0), lowPolyMat(0x4f8f3a));
-    leaves.position.y = 2.9;
-    leaves.castShadow = true;
-    g.add(leaves);
-    g.position.set(x, 0, z);
-    scene.add(g);
+  // A loose ring well outside the ~13-unit circle the places sit in, so
+  // trees frame the land and are visible around Ripple without ever
+  // sitting between the default camera and the action.
+  const ringRadius = 20;
+  const count = 16;
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2 + (i % 2 ? 0.12 : -0.08);
+    const r = ringRadius + (i % 3) * 2.5;
+    const x = Math.cos(angle) * r;
+    const z = Math.sin(angle) * r + 1;
+    buildTree(x, z, 0.85 + (i % 4) * 0.12);
   }
+  // a couple of closer trees near the holt and pebble beach, placed to the
+  // side rather than in front, so they read as nearby without blocking him
+  buildTree(-14.5, -10, 1.0);
+  buildTree(-12.5, 9.5, 0.9);
+  buildTree(8, -8, 0.95);
 }
 
 buildHolt(PLACES.holt.pos);
@@ -221,71 +235,94 @@ buildTrees();
 function buildOtter() {
   const root = new THREE.Group();
   const furMain = lowPolyMat(0x7a5436);
+  const furDark = lowPolyMat(0x5e4027);
   const furBelly = lowPolyMat(0xcbab7e);
+  const darkMat = lowPolyMat(0x1c140d);
 
   const torso = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.75, 4, 8), furMain);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.78, 4, 8), furMain);
   body.rotation.z = Math.PI / 2;
   body.castShadow = true;
   torso.add(body);
 
   const belly = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), furBelly);
-  belly.scale.set(1.1, 0.7, 0.8);
-  belly.position.set(0, -0.12, 0.2);
+  belly.scale.set(1.15, 0.65, 0.8);
+  belly.position.set(0, -0.14, 0.2);
   torso.add(belly);
 
   const headGroup = new THREE.Group();
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), furMain);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.33, 10, 8), furMain);
+  head.scale.set(1, 0.92, 1);
   headGroup.add(head);
-  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), furBelly);
-  snout.position.set(0.3, -0.06, 0);
+  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), furBelly);
+  snout.scale.set(1.15, 0.85, 0.9);
+  snout.position.set(0.32, -0.08, 0);
   headGroup.add(snout);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), lowPolyMat(0x1c140d));
-  nose.position.set(0.44, -0.04, 0);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), darkMat);
+  nose.position.set(0.47, -0.06, 0);
   headGroup.add(nose);
+  // whiskers: thin tapered cylinders fanning out from the snout
+  for (const side of [1, -1]) {
+    for (let i = 0; i < 3; i++) {
+      const whisker = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.002, 0.34, 4), darkMat);
+      whisker.position.set(0.4, -0.06 + i * 0.03, side * 0.1);
+      whisker.rotation.z = Math.PI / 2;
+      whisker.rotation.y = side * (0.5 + i * 0.22);
+      headGroup.add(whisker);
+    }
+  }
   for (const s of [1, -1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), furMain);
-    ear.position.set(0.05, 0.28, s * 0.22);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.085, 6, 6), furDark);
+    ear.scale.set(0.8, 1, 0.6);
+    ear.position.set(0.03, 0.29, s * 0.23);
     headGroup.add(ear);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), lowPolyMat(0x1c140d));
-    eye.position.set(0.26, 0.08, s * 0.14);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.048, 6, 6), darkMat);
+    eye.position.set(0.27, 0.09, s * 0.15);
     headGroup.add(eye);
   }
   headGroup.position.set(0.55, 0.12, 0);
   torso.add(headGroup);
 
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.9, 7), furMain);
+  // tail: tapered and flattened top-to-bottom, like a paddle, not a cone
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.95, 7), furMain);
   tail.rotation.z = Math.PI / 2;
-  tail.position.set(-0.75, -0.02, 0);
+  tail.scale.set(1, 1, 0.55);
+  tail.position.set(-0.78, -0.03, 0);
   tail.castShadow = true;
   torso.add(tail);
 
   const legs = [];
+  const paws = [];
   const legPositions = [
     [0.3, -0.3, 0.26], [0.3, -0.3, -0.26],
     [-0.25, -0.3, 0.26], [-0.25, -0.3, -0.26]
   ];
   for (const [x, y, z] of legPositions) {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.22, 2, 6), furMain);
-    leg.position.set(x, y, z);
-    leg.castShadow = true;
-    torso.add(leg);
-    legs.push(leg);
+    const legGroup = new THREE.Group();
+    legGroup.position.set(x, y, z);
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.2, 2, 6), furMain);
+    legGroup.add(leg);
+    const paw = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 5), furDark);
+    paw.scale.set(1, 0.6, 1.3);
+    paw.position.set(0, -0.17, 0.05);
+    legGroup.add(paw);
+    legGroup.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    torso.add(legGroup);
+    legs.push(legGroup);
+    paws.push(paw);
   }
 
+  // torso sits a little above ground so legs/belly don't clip the plane
+  torso.position.y = 0.42;
   root.add(torso);
-  root.position.copy(PLACES.holt.pos);
+  root.position.copy(PLACES.holt.stand);
   scene.add(root);
-  return { root, torso, headGroup, tail, legs };
+  return { root, torso, headGroup, tail, legs, baseY: 0.42 };
 }
 
 const otter = buildOtter();
 
-// camera rig target
-const cameraOffset = new THREE.Vector3(-4.5, 3.2, 6);
-
 // ---------- activity -> pose logic ----------
-const WATER_ACTIONS = new Set(['swim', 'float', 'slide']);
 let currentActivity = null;
 let activityStartMs = performance.now();
 
@@ -296,31 +333,63 @@ function setActivity(name) {
   }
 }
 
-function animateOtter(nowSec) {
-  const t = nowSec;
+function lerpAngle(a, b, t) {
+  let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return a + diff * t;
+}
+
+function resetPose() {
   const torso = otter.torso;
-  // reset
-  torso.position.set(0, 0, 0);
+  torso.position.set(0, otter.baseY, 0);
   torso.rotation.set(0, 0, 0);
+  torso.scale.set(1, 1, 1);
+  otter.headGroup.position.set(0.55, 0.12, 0);
   otter.headGroup.rotation.set(0, 0, 0);
   otter.tail.rotation.set(0, Math.PI / 2, 0);
   for (const leg of otter.legs) leg.rotation.set(0, 0, 0);
+}
+
+// Walking is driven by how far he physically is from where he's headed,
+// not by his activity — so he always visibly walks between places instead
+// of popping into his next pose. walkPhase only advances while moving, so
+// his legs don't keep swinging the instant he arrives.
+function animateWalking(walkPhase) {
+  const torso = otter.torso;
+  torso.position.y = otter.baseY + Math.sin(walkPhase * 2) * 0.035;
+  otter.tail.rotation.y = Math.PI / 2 + Math.sin(walkPhase) * 0.25;
+  otter.headGroup.rotation.y = Math.sin(walkPhase * 0.5) * 0.1;
+  for (let i = 0; i < otter.legs.length; i++) {
+    otter.legs[i].rotation.x = Math.sin(walkPhase * 2 + i * Math.PI / 2) * 0.45;
+  }
+}
+
+function animateOtter(nowSec, isMoving, walkPhase) {
+  const t = nowSec;
+  const torso = otter.torso;
+  const baseY = otter.baseY;
+  resetPose();
+
+  if (isMoving) {
+    animateWalking(walkPhase);
+    return;
+  }
 
   switch (currentActivity) {
     case 'sleep':
-      torso.position.y = -0.15;
+      torso.position.y = baseY - 0.2;
       torso.rotation.z = 0.25;
       torso.scale.setScalar(0.92);
       otter.headGroup.rotation.y = 0.5;
       break;
     case 'sunbathe':
       torso.rotation.x = Math.PI / 2;
-      torso.position.y = 0.1 + Math.sin(t * 1.2) * 0.02;
+      torso.position.y = 0.32 + Math.sin(t * 1.2) * 0.02;
       for (const leg of otter.legs) leg.rotation.x = 0.8;
       break;
     case 'swim':
     case 'float':
-      torso.position.y = 0.05 + Math.sin(t * 2) * 0.05;
+      torso.position.y = 0.1 + Math.sin(t * 2) * 0.05;
       torso.rotation.x = currentActivity === 'float' ? Math.PI / 2 + 0.3 : 0.1;
       otter.tail.rotation.y = Math.PI / 2 + Math.sin(t * 6) * 0.5;
       break;
@@ -332,29 +401,25 @@ function animateOtter(nowSec) {
     }
     case 'fish':
     case 'eat':
-      otter.headGroup.position.y = 0.12 - 0.1 - Math.abs(Math.sin(t * 2)) * 0.1;
+      otter.headGroup.position.y = 0.12 - Math.abs(Math.sin(t * 2)) * 0.1;
       break;
     case 'stack_pebbles':
-      torso.position.y = -0.08 - Math.abs(Math.sin(t * 2.5)) * 0.05;
+      torso.position.y = baseY - 0.1 - Math.abs(Math.sin(t * 2.5)) * 0.05;
       otter.headGroup.rotation.x = 0.3;
       break;
     case 'draw':
       otter.headGroup.rotation.y = Math.sin(t * 3) * 0.2;
       for (const leg of otter.legs.slice(0, 2)) leg.rotation.z = Math.sin(t * 3) * 0.3;
       break;
-    default: // idle / walking
-      torso.position.y = Math.sin(t * 2) * 0.03;
-      otter.headGroup.rotation.y = Math.sin(t * 0.7) * 0.15;
-      otter.tail.rotation.y = Math.PI / 2 + Math.sin(t * 2) * 0.2;
-      for (let i = 0; i < otter.legs.length; i++) {
-        otter.legs[i].rotation.x = Math.sin(t * 4 + i * Math.PI / 2) * 0.3;
-      }
+    default: // standing still, not doing a specific action
+      torso.position.y = otter.baseY + Math.sin(t * 1.1) * 0.015;
+      otter.headGroup.rotation.y = Math.sin(t * 0.35) * 0.12;
+      otter.tail.rotation.y = Math.PI / 2 + Math.sin(t * 0.8) * 0.08;
   }
 }
 
 // ---------- state polling ----------
 let targetPos = otter.root.position.clone();
-let speechTimeout = null;
 
 async function pollState() {
   try {
@@ -362,7 +427,7 @@ async function pollState() {
     if (!res.ok) return;
     const pub = await res.json();
     const place = PLACES[pub.location];
-    if (place) targetPos = place.pos.clone();
+    if (place) targetPos = place.stand.clone();
     updateHud(pub.needs, pub.location_name);
     setActivity(pub.activity);
     showSpeech(pub.speech);
@@ -405,19 +470,34 @@ setInterval(pollState, STATE_POLL_MS);
 // ---------- render loop ----------
 document.getElementById('loading').remove();
 const clock = new THREE.Clock();
+let walkPhase = 0;
+const ARRIVE_EPSILON = 0.08;
 function animate() {
   requestAnimationFrame(animate);
+  const delta = Math.min(clock.getDelta(), 0.1);
   const t = clock.getElapsedTime();
 
-  // move toward target place
-  otter.root.position.lerp(targetPos, 0.03);
+  const toTarget = new THREE.Vector3().subVectors(targetPos, otter.root.position);
+  toTarget.y = 0;
+  const isMoving = toTarget.length() > ARRIVE_EPSILON;
 
-  animateOtter(t);
+  if (isMoving) {
+    walkPhase += delta * 6;
+    // turn to face the direction he's actually walking, shortest-way-round.
+    // His model is built facing local +x (the head sits at x > 0), so the
+    // yaw that points local +x at toTarget is atan2(-z, x), not atan2(x, z).
+    const desiredYaw = Math.atan2(-toTarget.z, toTarget.x);
+    otter.root.rotation.y = lerpAngle(otter.root.rotation.y, desiredYaw, 0.1);
+  }
+
+  otter.root.position.lerp(targetPos, 0.03);
+  animateOtter(t, isMoving, walkPhase);
   updateDayNight();
 
-  const desired = otter.root.position.clone().add(cameraOffset);
-  camera.position.lerp(desired, 0.04);
-  controls.target.lerp(otter.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 0.08);
+  // The camera is fully yours: drag to orbit, scroll to zoom. We only ever
+  // nudge where it's *looking*, very gently, toward Ripple — we never touch
+  // camera.position, so nothing fights your hand on the controls.
+  controls.target.lerp(otter.root.position.clone().add(new THREE.Vector3(0, 0.6, 0)), 0.01);
   controls.update();
 
   renderer.render(scene, camera);
